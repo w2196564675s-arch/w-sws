@@ -1,0 +1,115 @@
+import os
+from openai import OpenAI
+
+client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+
+MODEL = "gpt-4.1-mini"
+
+# ========== 基础调用 ==========
+def call_llm(prompt):
+    response = client.chat.completions.create(
+        model=MODEL,
+        messages=[{"role": "user", "content": prompt}],
+        temperature=0.7,
+    )
+    return response.choices[0].message.content
+
+
+# ========== Agents ==========
+
+def planner_agent(task):
+    prompt = f"""
+你是一个任务规划专家，请将以下任务拆解为清晰步骤：
+
+任务：
+{task}
+
+输出格式：
+1. ...
+2. ...
+3. ...
+"""
+    return call_llm(prompt)
+
+
+def executor_agent(step):
+    prompt = f"""
+你是一个执行专家，请完成以下任务：
+
+任务步骤：
+{step}
+
+要求：
+- 输出具体执行结果
+"""
+    return call_llm(prompt)
+
+
+def reviewer_agent(result):
+    prompt = f"""
+你是一个质量审核专家，请评估以下结果：
+
+内容：
+{result}
+
+请给出：
+1. 是否合格（YES/NO）
+2. 问题点
+3. 改进建议
+"""
+    return call_llm(prompt)
+
+
+def fixer_agent(result, feedback):
+    prompt = f"""
+根据以下反馈优化内容：
+
+原内容：
+{result}
+
+反馈：
+{feedback}
+
+请输出优化后的版本：
+"""
+    return call_llm(prompt)
+
+
+# ========== Orchestrator ==========
+
+def run_multi_agent_system(task):
+    print("\n🧠 Step 1: 任务拆解")
+    plan = planner_agent(task)
+    print(plan)
+
+    steps = [line for line in plan.split("\n") if line.strip().startswith(tuple("123456789"))]
+
+    final_results = []
+
+    for step in steps:
+        print(f"\n🚀 执行: {step}")
+        result = executor_agent(step)
+        print("结果:", result)
+
+        print("\n🔍 审核中...")
+        review = reviewer_agent(result)
+        print(review)
+
+        if "NO" in review.upper():
+            print("\n🔧 自动修复中...")
+            result = fixer_agent(result, review)
+            print("修复后:", result)
+
+        final_results.append(result)
+
+    print("\n✅ 最终汇总结果：")
+    return "\n\n".join(final_results)
+
+
+# ========== 运行示例 ==========
+if __name__ == "__main__":
+    task = "为一款AI产品制定一周的增长运营方案"
+    output = run_multi_agent_system(task)
+
+    print("\n📊 最终输出：\n")
+    print(output)
